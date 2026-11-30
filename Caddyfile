@@ -1,0 +1,28 @@
+# Servidor estático para Railway (usa el puerto que asigna Railway en $PORT)
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+
+	# El service worker y el HTML siempre frescos; el resto se cachea poco
+	@fresh path / /index.html /sw.js /manifest.webmanifest
+	header @fresh Cache-Control "no-cache"
+	header /styles.css Cache-Control "public, max-age=3600"
+	header /app.js Cache-Control "public, max-age=3600"
+	header /icon.svg Cache-Control "public, max-age=86400"
+
+	@health path /health
+	respond @health "ok" 200
+
+	file_server
+}

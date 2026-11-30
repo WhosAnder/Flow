@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Flow — tareas con tiempo</title>
+  <meta name="description" content="Lista de tareas con temporizadores para enfocarte en lo que importa." />
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Aplica el tema antes de pintar para evitar parpadeo
+    try { const t = localStorage.getItem('flow:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">flow<em>.</em></span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Cambiar tema" title="Cambiar tema">
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>
+        </button>
+        <details class="menu">
+          <summary class="icon-btn" aria-label="Más opciones" title="Más opciones">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+          </summary>
+          <div class="menu-pop" role="menu">
+            <button type="button" role="menuitem" data-menu="export">Exportar respaldo (.json)</button>
+            <button type="button" role="menuitem" data-menu="import">Importar respaldo…</button>
+            <hr />
+            <button type="button" role="menuitem" data-menu="clear-done">Borrar completadas</button>
+          </div>
+        </details>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="today" id="todayLabel"></p>
+      <h1 class="greeting" id="greeting">Hola.</h1>
+      <p class="subline" id="subline"></p>
+    </section>
+
+    <div class="layout">
+      <aside class="side">
+        <!-- Panel de enfoque -->
+        <section class="card focus" id="focus" aria-live="polite">
+          <div class="focus-empty" id="focusEmpty">
+            <div class="ring ring--idle" aria-hidden="true">
+              <svg viewBox="0 0 200 200"><circle class="ring-track" cx="100" cy="100" r="88"/></svg>
+              <div class="ring-center">
+                <span class="ring-time">00:00</span>
+              </div>
+            </div>
+            <p class="focus-hint">Pulsa <span class="kbd-inline">▶</span> en una tarea para empezar a medir tu tiempo.</p>
+          </div>
+
+          <div class="focus-active" id="focusActive" hidden>
+            <p class="focus-label"><span class="pulse" aria-hidden="true"></span><span id="focusState">En curso</span></p>
+            <div class="ring" id="focusRing">
+              <svg viewBox="0 0 200 200" aria-hidden="true">
+                <circle class="ring-track" cx="100" cy="100" r="88"/>
+                <circle class="ring-bar" id="ringBar" cx="100" cy="100" r="88"/>
+              </svg>
+              <div class="ring-center">
+                <span class="ring-time" id="focusTime">00:00</span>
+                <span class="ring-sub" id="focusSub">de 25 min</span>
+              </div>
+            </div>
+            <h2 class="focus-title" id="focusTitle"></h2>
+            <div class="focus-controls">
+              <button class="btn btn-ghost" type="button" id="focusAdd" title="Añadir 5 minutos al estimado">+5 min</button>
+              <button class="btn btn-primary btn-round" type="button" id="focusToggle" aria-label="Pausar">
+                <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg>
+                <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+              </button>
+              <button class="btn btn-ghost" type="button" id="focusDone">Completar</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Estadísticas -->
+        <section class="stats">
+          <div class="stat card">
+            <div class="mini-ring" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><circle class="mr-track" cx="18" cy="18" r="15"/><circle class="mr-bar" id="doneRing" cx="18" cy="18" r="15"/></svg>
+            </div>
+            <div>
+              <span class="stat-value" id="statDone">0/0</span>
+              <span class="stat-label">completadas</span>
+            </div>
+          </div>
+          <div class="stat card">
+            <span class="stat-value" id="statFocus">0m</span>
+            <span class="stat-label">enfocado hoy</span>
+          </div>
+          <div class="stat card">
+            <span class="stat-value" id="statLeft">0m</span>
+            <span class="stat-label">por hacer</span>
+          </div>
+        </section>
+
+        <section class="card week">
+          <div class="week-head">
+            <h3>Últimos 7 días</h3>
+            <span class="week-total" id="weekTotal">0m</span>
+          </div>
+          <div class="week-bars" id="weekBars"></div>
+        </section>
+      </aside>
+
+      <main class="main">
+        <!-- Nueva tarea -->
+        <form class="card composer" id="composer" autocomplete="off">
+          <div class="composer-row">
+            <span class="composer-plus" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <input class="composer-input" id="newTitle" name="title" type="text" maxlength="140"
+                   placeholder="¿Qué tienes que hacer?" aria-label="Nueva tarea" />
+            <button class="btn btn-primary" type="submit" id="addBtn">Añadir</button>
+          </div>
+          <div class="composer-opts">
+            <div class="opt-group" role="radiogroup" aria-label="Tiempo estimado" id="estChips">
+              <span class="opt-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>
+              </span>
+              <button type="button" class="chip" data-est="15">15m</button>
+              <button type="button" class="chip is-on" data-est="25">25m</button>
+              <button type="button" class="chip" data-est="45">45m</button>
+              <button type="button" class="chip" data-est="60">1h</button>
+              <button type="button" class="chip" data-est="90">1h 30</button>
+              <label class="chip chip-input" title="Minutos personalizados">
+                <input type="number" id="estCustom" min="1" max="600" step="1" placeholder="—" aria-label="Minutos personalizados" />
+                <span>min</span>
+              </label>
+            </div>
+            <div class="opt-group">
+              <div class="seg" role="radiogroup" aria-label="Prioridad" id="prioSeg">
+                <button type="button" data-prio="low" class="seg-btn"><i class="p-dot p-low"></i>Baja</button>
+                <button type="button" data-prio="med" class="seg-btn is-on"><i class="p-dot p-med"></i>Media</button>
+                <button type="button" data-prio="high" class="seg-btn"><i class="p-dot p-high"></i>Alta</button>
+              </div>
+              <label class="tag-input">
+                <span aria-hidden="true">#</span>
+                <input type="text" id="newTag" list="tagList" maxlength="24" placeholder="etiqueta" aria-label="Etiqueta" />
+              </label>
+              <datalist id="tagList"></datalist>
+            </div>
+          </div>
+          <p class="composer-tip">Tip: escribe <code>Informe 45m #trabajo</code> y se detecta solo. Pulsa <kbd>N</kbd> para nueva tarea.</p>
+        </form>
+
+        <nav class="filters" id="filters" aria-label="Filtrar por etiqueta"></nav>
+
+        <section aria-labelledby="pendingTitle">
+          <div class="list-head">
+            <h2 id="pendingTitle">Pendientes <span class="count" id="pendingCount">0</span></h2>
+            <span class="list-meta" id="pendingMeta"></span>
+          </div>
+          <ul class="tasks" id="pendingList"></ul>
+          <div class="empty" id="emptyState" hidden>
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <rect x="18" y="14" width="84" height="16" rx="8" class="e1"/>
+              <rect x="18" y="36" width="64" height="16" rx="8" class="e2"/>
+              <rect x="18" y="58" width="44" height="16" rx="8" class="e3"/>
+            </svg>
+            <p class="empty-title">Todo despejado</p>
+            <p class="empty-sub">Añade una tarea arriba y asígnale un tiempo.</p>
+          </div>
+        </section>
+
+        <section class="done-section" id="doneSection" hidden>
+          <button class="list-head list-head--toggle" type="button" id="doneToggle" aria-expanded="true">
+            <h2>Completadas <span class="count" id="doneCount">0</span></h2>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <ul class="tasks tasks--done" id="doneList"></ul>
+        </section>
+
+        <footer class="foot">
+          <span><kbd>N</kbd> nueva</span>
+          <span><kbd>Espacio</kbd> pausar / reanudar</span>
+          <span><kbd>Esc</kbd> cerrar</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Editar tarea -->
+  <dialog class="dialog" id="editDialog">
+    <form method="dialog" id="editForm">
+      <h3>Editar tarea</h3>
+      <label class="field">
+        <span>Título</span>
+        <input type="text" name="title" maxlength="140" required />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Estimado (min)</span>
+          <input type="number" name="estimate" min="1" max="600" required />
+        </label>
+        <label class="field">
+          <span>Etiqueta</span>
+          <input type="text" name="tag" list="tagList" maxlength="24" />
+        </label>
+      </div>
+      <div class="field">
+        <span>Prioridad</span>
+        <div class="seg seg--full" id="editPrio">
+          <button type="button" data-prio="low" class="seg-btn"><i class="p-dot p-low"></i>Baja</button>
+          <button type="button" data-prio="med" class="seg-btn"><i class="p-dot p-med"></i>Media</button>
+          <button type="button" data-prio="high" class="seg-btn"><i class="p-dot p-high"></i>Alta</button>
+        </div>
+      </div>
+      <div class="dialog-spent">
+        <span>Tiempo registrado: <strong id="editSpent">0m</strong></span>
+        <button type="button" class="link-btn" id="editReset">Reiniciar</button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger-ghost" id="editDelete">Eliminar</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" value="cancel" id="editCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" value="save">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button type="button" class="link-btn" id="toastAction" hidden>Deshacer</button>
+  </div>
+
+  <template id="taskTpl">
+    <li class="task" draggable="true">
+      <span class="task-grip" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg>
+      </span>
+      <button class="check" type="button" data-act="toggle" aria-label="Marcar como completada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg>
+      </button>
+      <div class="task-body">
+        <div class="task-top">
+          <span class="task-title"></span>
+        </div>
+        <div class="task-meta">
+          <i class="p-dot"></i>
+          <span class="task-tag"></span>
+          <span class="task-time"><span class="t-spent">0:00</span><span class="t-sep">/</span><span class="t-est"></span></span>
+        </div>
+        <div class="bar"><span class="bar-fill"></span></div>
+      </div>
+      <div class="task-actions">
+        <button class="icon-btn sm ghost-on-hover" type="button" data-act="edit" aria-label="Editar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>
+        </button>
+        <button class="play" type="button" data-act="play" aria-label="Iniciar temporizador">
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/></svg>
+        </button>
+      </div>
+    </li>
+  </template>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
