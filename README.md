@@ -129,6 +129,8 @@ El repo ya trae todo lo necesario:
 - `Caddyfile`: escucha en el puerto que Railway inyecta en `$PORT` y expone `/health`.
 - `railway.json`: le dice a Railway que use el Dockerfile, revise `/health` y reinicie si algo falla.
 
+Producción actual: workspace **SYNC** → proyecto **flow** → servicio **flow** (entorno `production`).
+
 **Desde la terminal (CLI):**
 
 ```bash
